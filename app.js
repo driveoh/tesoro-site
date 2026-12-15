@@ -29,8 +29,9 @@ let fabricCanvas = null;
 // 仮画像の生成ヘルパー（本番では images/bgX_shapeY_attachZ.png に差し替え）
 // ==========================================
 function getSituationImageUrl(bg, shape, attach) {
-  // 本番画像を用意したら、以下の1行を有効化して下のダミー生成を削除してください
-  // return `images/bg${bg}_shape${shape}_attach${attach}.png`;
+  if (bg === 1 && shape === 1 && attach === 1) {
+    return 'images/bg1_shape1_attach1.png';
+  }
 
   const canvas = document.createElement('canvas');
   canvas.width = 600;
@@ -71,6 +72,7 @@ function getSituationImageUrl(bg, shape, attach) {
 
   return canvas.toDataURL('image/png');
 }
+
 
 // Data URL（base64）を Blob に変換してStorageへアップロードしやすくする
 function dataUrlToBlob(dataUrl) {
