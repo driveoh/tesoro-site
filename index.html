@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>手すりの新しい使い道</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Fabric.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+  <!-- Fabric.js CDN の下あたりに追加 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+  <!-- ==========================================
+       ① 投稿一覧画面（メイン画面）
+  =========================================== -->
+  <div id="screen-list" class="screen active">
+    <header class="app-header">
+      <h1 class="site-title">手すりの新用途</h1>
+      <button id="btn-edit-nickname" class="nickname-badge" title="ニックネームを変更">
+        未設定
+      </button>
+    </header>
+
+    <!-- 絞り込みエリア -->
+    <section class="filter-bar">
+      <select id="filter-bg" aria-label="背景で絞り込み">
+        <option value="">背景：すべて</option>
+        <option value="1">背景1（公園）</option>
+        <option value="2">背景2（駅）</option>
+        <option value="3">背景3（坂道）</option>
+      </select>
+      <select id="filter-shape" aria-label="手すりの形で絞り込み">
+        <option value="">形：すべて</option>
+        <option value="1">形1（直線）</option>
+        <option value="2">形2（カーブ）</option>
+        <option value="3">形3（波型）</option>
+      </select>
+      <select id="filter-attach" aria-label="手すりのつき方で絞り込み">
+        <option value="">つき方：すべて</option>
+        <option value="1">つき方1（床置き）</option>
+        <option value="2">つき方2（壁付け）</option>
+        <option value="3">つき方3（宙吊り）</option>
+      </select>
+    </section>
+
+    <!-- 投稿画像グリッド（横2列） -->
+    <main class="gallery-container">
+      <div id="post-grid" class="post-grid">
+        <!-- JSで投稿サムネイルを生成 -->
+      </div>
+      <p id="empty-message" class="empty-message hidden">該当する投稿がありません</p>
+    </main>
+
+    <!-- 右下固定の投稿ボタン -->
+    <button id="btn-start-post" class="fab-post-btn">＋ 投稿する</button>
+  </div>
+
+
+  <!-- ==========================================
+       ④ 描画画面（独立画面）
+  =========================================== -->
+  <div id="screen-draw" class="screen">
+    <header class="sub-header">
+      <button id="btn-back-to-select" class="text-btn">← 選び直す</button>
+      <h2>用途を描き込む</h2>
+      <div class="spacer"></div>
+    </header>
+
+    <div class="draw-workspace">
+      <div class="canvas-controls">
+        <button id="btn-clear-canvas" class="btn-reset">書き直す</button>
+      </div>
+      <div id="canvas-wrapper" class="canvas-wrapper">
+        <canvas id="draw-canvas"></canvas>
+      </div>
+      <button id="btn-done-draw" class="btn-primary full-width">DONE</button>
+    </div>
+  </div>
+
+
+  <!-- ==========================================
+       ⑤ 用途入力画面（独立画面）
+  =========================================== -->
+  <div id="screen-purpose" class="screen">
+    <header class="sub-header">
+      <button id="btn-back-to-draw" class="text-btn">← 描き直す</button>
+      <h2>用途を入力</h2>
+      <div class="spacer"></div>
+    </header>
+
+    <div class="purpose-workspace">
+      <div class="preview-box">
+        <img id="completed-preview" src="" alt="完成画像のプレビュー">
+      </div>
+      <input
+        type="text"
+        id="input-purpose"
+        class="purpose-input"
+        placeholder="用途を入力"
+        maxlength="60"
+      >
+      <button id="btn-submit-post" class="btn-primary full-width" disabled>これで完成</button>
+    </div>
+  </div>
+
+
+  <!-- ==========================================
+       ② ニックネーム入力モーダル
+  =========================================== -->
+  <div id="modal-nickname" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content">
+      <h3>ニックネームを入力</h3>
+      <p class="modal-desc">投稿時に表示される名前です（あとから変更できます）</p>
+      <input
+        type="text"
+        id="input-nickname"
+        class="text-input"
+        placeholder="例：手すりマスター"
+        maxlength="15"
+      >
+      <div class="modal-actions">
+        <button id="btn-cancel-nickname" class="btn-secondary">閉じる</button>
+        <button id="btn-save-nickname" class="btn-primary" disabled>決定</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ==========================================
+       ③ 背景・手すり選択モーダル
+  =========================================== -->
+  <div id="modal-select" class="modal hidden">
+    <div class="modal-backdrop" id="backdrop-select"></div>
+    <div class="modal-content">
+      <h3>状況を選択</h3>
+      
+      <!-- プレビュー画像 -->
+      <div class="select-preview-box">
+        <img id="select-preview-img" src="" alt="選択中の状況プレビュー">
+      </div>
+
+      <!-- 3項目の切り替えボタン（1→2→3→1） -->
+      <div class="selector-list">
+        <div class="selector-row">
+          <span class="selector-label">背景</span>
+          <button id="btn-cycle-bg" class="btn-cycle">背景 1 ▶</button>
+        </div>
+        <div class="selector-row">
+          <span class="selector-label">手すりの形</span>
+          <button id="btn-cycle-shape" class="btn-cycle">形 1 ▶</button>
+        </div>
+        <div class="selector-row">
+          <span class="selector-label">手すりのつき方</span>
+          <button id="btn-cycle-attach" class="btn-cycle">つき方 1 ▶</button>
+        </div>
+      </div>
+
+      <button id="btn-start-draw" class="btn-primary full-width">START</button>
+    </div>
+  </div>
+
+
+  <!-- ==========================================
+       ⑥ 投稿詳細モーダル
+  =========================================== -->
+  <div id="modal-detail" class="modal hidden">
+    <div class="modal-backdrop" id="backdrop-detail"></div>
+    <div class="modal-content detail-modal-content">
+      <div class="detail-meta">
+        <span id="detail-nickname" class="detail-nickname"></span>
+        <time id="detail-date" class="detail-date"></time>
+      </div>
+      <div class="detail-image-box">
+        <img id="detail-img" src="" alt="投稿画像">
+      </div>
+      <p id="detail-purpose" class="detail-purpose"></p>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
