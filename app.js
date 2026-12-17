@@ -356,12 +356,11 @@ function setupPanZoomHandlers(canvas, upperEl) {
 }
 
 // ==========================================
-// 現在見えている見た目そのままを EXPORT_SIZE (1000x1000) で書き出し
+// ズーム／移動状態に関わらず、元の全体画角 (EXPORT_SIZE x EXPORT_SIZE) で出力
 // ==========================================
-function exportCurrentViewportAsDataUrl(canvas) {
+function exportFullCanvasAsDataUrl(canvas) {
   const displaySize = canvas.getWidth();
   const ratio = EXPORT_SIZE / displaySize;
-  const vpt = canvas.viewportTransform || [1, 0, 0, 1, 0, 0];
 
   const outCanvas = document.createElement('canvas');
   outCanvas.width = EXPORT_SIZE;
@@ -371,16 +370,9 @@ function exportCurrentViewportAsDataUrl(canvas) {
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, EXPORT_SIZE, EXPORT_SIZE);
 
-  // 現在のビューポート変換 [a, b, c, d, e, f] を EXPORT_SIZE にスケーリングして適用
+  // ビューポートのズーム・パンを適用せず、元のキャンバス全体座標のまま拡大出力
   ctx.save();
-  ctx.transform(
-    vpt[0] * ratio,
-    vpt[1] * ratio,
-    vpt[2] * ratio,
-    vpt[3] * ratio,
-    vpt[4] * ratio,
-    vpt[5] * ratio
-  );
+  ctx.scale(ratio, ratio);
 
   // 1. 背景画像を描画
   const bgImg = canvas.backgroundImage;
@@ -701,7 +693,7 @@ function setupEventListeners() {
   });
 
   document.getElementById('btn-done-draw').addEventListener('click', () => {
-    state.tempCompletedImage = exportCurrentViewportAsDataUrl(fabricCanvas);
+    state.tempCompletedImage = exportFullCanvasAsDataUrl(fabricCanvas);
     document.getElementById('completed-preview').src = state.tempCompletedImage;
 
     const purposeInput = document.getElementById('input-purpose');
