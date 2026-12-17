@@ -192,6 +192,9 @@ function updateModeUI() {
   if (fabricCanvas) {
     fabricCanvas.isDrawingMode = !state.isPanZoomMode;
     fabricCanvas.selection = false;
+    fabricCanvas.skipTargetFind = true;
+    fabricCanvas.discardActiveObject();
+    fabricCanvas.requestRenderAll();
   }
 }
 
@@ -396,11 +399,19 @@ function initDrawCanvas() {
     width: size,
     height: size,
     isDrawingMode: true,
-    selection: false
+    selection: false,
+    skipTargetFind: true
   });
 
   fabricCanvas.freeDrawingBrush.color = '#e63946';
   fabricCanvas.freeDrawingBrush.width = Math.max(4, Math.round(size * 0.012));
+
+  fabricCanvas.on('path:created', (opt) => {
+    if (opt && opt.path) {
+      opt.path.selectable = false;
+      opt.path.evented = false;
+    }
+  });
 
   const { bg, shape, attach } = state.selection;
   const imgUrl = getSituationImageUrl(bg, shape, attach);
