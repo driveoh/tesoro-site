@@ -8,7 +8,7 @@ const STORAGE_BUCKET = 'tesuri-images';
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // ==========================================
-// 出力解像度設定（正方形・1:1）
+// 出力解像度・ズーム設定
 // ==========================================
 const EXPORT_SIZE = 1000;
 const MIN_ZOOM = 1;
@@ -27,7 +27,8 @@ const state = {
   },
   tempCompletedImage: '',
   posts: [],
-  isSubmitting: false
+  isSubmitting: false,
+  isPanZoomMode: false
 };
 
 let fabricCanvas = null;
@@ -179,7 +180,28 @@ function updateSelectionPreview() {
 }
 
 // ==========================================
-// ビューポート制限（画面外へ行きすぎないよう補正）
+// 「描く / 動かす」モード切替
+// ==========================================
+function updateModeUI() {
+  const btn = document.getElementById('btn-toggle-mode');
+  if (btn) {
+    btn.textContent = state.isPanZoomMode ? '描くモードに戻る' : '動かす（拡大・移動）';
+    btn.setAttribute('aria-pressed', String(state.isPanZoomMode));
+  }
+
+  if (fabricCanvas) {
+    fabricCanvas.isDrawingMode = !state.isPanZoomMode;
+    fabricCanvas.selection = false;
+  }
+}
+
+function setPanZoomMode(enablePanZoom) {
+  state.isPanZoomMode = enablePanZoom;
+  updateModeUI();
+}
+
+// ==========================================
+// ビューポート制限
 // ==========================================
 function clampViewportTransform(canvas) {
   const zoom = canvas.getZoom();
@@ -203,22 +225,17 @@ function clampViewportTransform(canvas) {
 }
 
 // ==========================================
-// 二本指ピンチ拡大・移動の設定
+// 「動かすモード」時のパン＆ピンチズーム設定
 // ==========================================
-function setupPinchAndPan(canvas, upperEl) {
+function setupPanZoomHandlers(canvas, upperEl) {
+  let isDragging = false;
+  let lastPoint = null;
   let isPinching = false;
-  let lastDist = 0;
-  let lastMid = null;
-  let activePathObj = null;
-
-  canvas.on('path:created', (opt) => {
-    activePathObj = opt.path;
-  });
+  let lastPinchDist = 0;
+  let lastPinchMid = null;
 
   function getTouchDistance(t1, t2) {
-    const dx = t1.clientX - t2.clientX;
-    const dy = t1.clientY - t2.clientY;
-    return Math.hypot(dx, dy);
+    return Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
   }
 
   function getMidpoint(t1, t2, rect) {
@@ -229,76 +246,128 @@ function setupPinchAndPan(canvas, upperEl) {
   }
 
   upperEl.addEventListener('touchstart', (e) => {
+    if (!state.isPanZoomMode) return;
+
+    const rect = upperEl.getBoundingClientRect();
+
     if (e.touches.length === 2) {
       isPinching = true;
-      canvas.isDrawingMode = false;
-
-      if (activePathObj) {
-        canvas.remove(activePathObj);
-        activePathObj = null;
-        canvas.renderAll();
-      }
-
-      const rect = upperEl.getBoundingClientRect();
-      lastDist = getTouchDistance(e.touches[0], e.touches[1]);
-      lastMid = getMidpoint(e.touches[0], e.touches[1], rect);
+      isDragging = false;
+      lastPinchDist = getTouchDistance(e.touches[0], e.touches[1]);
+      lastPinchMid = getMidpoint(e.touches[0], e.touches[1], rect);
+    } else if (e.touches.length === 1) {
+      isPinching = false;
+      isDragging = true;
+      lastPoint = {
+        x: e.touches[0].clientX - rect.left,
+        y: e.touches[0].clientY - rect.top
+      };
     }
   }, { passive: true });
 
   upperEl.addEventListener('touchmove', (e) => {
+    if (!state.isPanZoomMode) return;
+
+    const rect = upperEl.getBoundingClientRect();
+
     if (e.touches.length === 2) {
       e.preventDefault();
       isPinching = true;
+      isDragging = false;
 
-      const rect = upperEl.getBoundingClientRect();
       const dist = getTouchDistance(e.touches[0], e.touches[1]);
       const mid = getMidpoint(e.touches[0], e.touches[1], rect);
 
-      if (lastDist > 0 && lastMid) {
-        const scaleFactor = dist / lastDist;
+      if (lastPinchDist > 0 && lastPinchMid) {
+        const scaleFactor = dist / lastPinchDist;
         const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, canvas.getZoom() * scaleFactor));
         canvas.zoomToPoint(new fabric.Point(mid.x, mid.y), nextZoom);
 
-        const dx = mid.x - lastMid.x;
-        const dy = mid.y - lastMid.y;
+        const dx = mid.x - lastPinchMid.x;
+        const dy = mid.y - lastPinchMid.y;
         canvas.relativePan(new fabric.Point(dx, dy));
 
         clampViewportTransform(canvas);
         canvas.renderAll();
       }
 
-      lastDist = dist;
-      lastMid = mid;
+      lastPinchDist = dist;
+      lastPinchMid = mid;
+    } else if (e.touches.length === 1 && isDragging && lastPoint) {
+      e.preventDefault();
+
+      const currentPoint = {
+        x: e.touches[0].clientX - rect.left,
+        y: e.touches[0].clientY - rect.top
+      };
+
+      const dx = currentPoint.x - lastPoint.x;
+      const dy = currentPoint.y - lastPoint.y;
+      canvas.relativePan(new fabric.Point(dx, dy));
+      clampViewportTransform(canvas);
+      canvas.renderAll();
+
+      lastPoint = currentPoint;
     }
   }, { passive: false });
 
-  function endPinchIfNeeded(e) {
-    if (isPinching && e.touches.length < 2) {
+  function handleTouchEnd(e) {
+    if (!state.isPanZoomMode) return;
+
+    if (e.touches.length === 0) {
+      isDragging = false;
       isPinching = false;
-      lastDist = 0;
-      lastMid = null;
-      canvas.isDrawingMode = true;
+      lastPoint = null;
+      lastPinchDist = 0;
+      lastPinchMid = null;
+    } else if (e.touches.length === 1) {
+      isPinching = false;
+      lastPinchDist = 0;
+      lastPinchMid = null;
+      const rect = upperEl.getBoundingClientRect();
+      isDragging = true;
+      lastPoint = {
+        x: e.touches[0].clientX - rect.left,
+        y: e.touches[0].clientY - rect.top
+      };
     }
   }
 
-  upperEl.addEventListener('touchend', endPinchIfNeeded, { passive: true });
-  upperEl.addEventListener('touchcancel', endPinchIfNeeded, { passive: true });
+  upperEl.addEventListener('touchend', handleTouchEnd, { passive: true });
+  upperEl.addEventListener('touchcancel', handleTouchEnd, { passive: true });
+
+  // PCでのホイール拡大縮小にも対応
+  upperEl.addEventListener('wheel', (e) => {
+    if (!state.isPanZoomMode) return;
+    e.preventDefault();
+
+    const rect = upperEl.getBoundingClientRect();
+    const point = new fabric.Point(e.clientX - rect.left, e.clientY - rect.top);
+    const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+    const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, canvas.getZoom() * factor));
+
+    canvas.zoomToPoint(point, nextZoom);
+    clampViewportTransform(canvas);
+    canvas.renderAll();
+  }, { passive: false });
 }
 
 // ==========================================
-// 現在見えている領域を EXPORT_SIZE (1000x1000) で切り出し
+// 現在見えている領域を EXPORT_SIZE (1000x1000) で正確に切り出し
 // ==========================================
 function exportCurrentViewportAsDataUrl(canvas) {
   const displaySize = canvas.getWidth();
-  const multiplier = EXPORT_SIZE / displaySize;
+  const zoom = canvas.getZoom();
   const vpt = canvas.viewportTransform;
 
-  // 現在の表示ビューポート上の (0, 0)〜(displaySize, displaySize) に対応するキャンバス座標を計算
-  const zoom = canvas.getZoom();
+  // 表示領域 (0..displaySize, 0..displaySize) に対応するキャンバス座標系上の切り出し枠
   const left = -vpt[4] / zoom;
   const top = -vpt[5] / zoom;
   const width = displaySize / zoom;
   const height = displaySize / zoom;
+
+  // 出力ピクセルを常に EXPORT_SIZE (1000x1000) に揃える倍率
+  const multiplier = EXPORT_SIZE / width;
 
   return canvas.toDataURL({
     format: 'png',
@@ -321,10 +390,13 @@ function initDrawCanvas() {
     fabricCanvas.dispose();
   }
 
+  state.isPanZoomMode = false;
+
   fabricCanvas = new fabric.Canvas('draw-canvas', {
     width: size,
     height: size,
-    isDrawingMode: true
+    isDrawingMode: true,
+    selection: false
   });
 
   fabricCanvas.freeDrawingBrush.color = '#e63946';
@@ -341,9 +413,11 @@ function initDrawCanvas() {
     });
   }, { crossOrigin: 'anonymous' });
 
+  updateModeUI();
+
   const upperEl = fabricCanvas.upperCanvasEl || document.querySelector('#canvas-wrapper .upper-canvas');
   if (upperEl) {
-    setupPinchAndPan(fabricCanvas, upperEl);
+    setupPanZoomHandlers(fabricCanvas, upperEl);
   }
 }
 
@@ -546,6 +620,13 @@ function setupEventListeners() {
     showScreen('screen-list');
     openSelectModal();
   });
+
+  const toggleModeBtn = document.getElementById('btn-toggle-mode');
+  if (toggleModeBtn) {
+    toggleModeBtn.addEventListener('click', () => {
+      setPanZoomMode(!state.isPanZoomMode);
+    });
+  }
 
   document.getElementById('btn-clear-canvas').addEventListener('click', () => {
     clearDrawingObjects();
