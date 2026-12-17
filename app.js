@@ -8,6 +8,13 @@ const STORAGE_BUCKET = 'tesuri-images';
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // ==========================================
+// 出力解像度設定（正方形・1:1）
+// ==========================================
+const EXPORT_SIZE = 1000;
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 4;
+
+// ==========================================
 // 状態管理
 // ==========================================
 const state = {
@@ -75,7 +82,6 @@ function getSituationImageUrl(bg, shape, attach) {
 
   return canvas.toDataURL('image/png');
 }
-
 
 // Data URL（base64）を Blob に変換してStorageへアップロードしやすくする
 function dataUrlToBlob(dataUrl) {
@@ -173,6 +179,138 @@ function updateSelectionPreview() {
 }
 
 // ==========================================
+// ビューポート制限（画面外へ行きすぎないよう補正）
+// ==========================================
+function clampViewportTransform(canvas) {
+  const zoom = canvas.getZoom();
+  const vpt = canvas.viewportTransform;
+  const width = canvas.getWidth();
+  const height = canvas.getHeight();
+  const scaledW = width * zoom;
+  const scaledH = height * zoom;
+
+  if (scaledW <= width) {
+    vpt[4] = (width - scaledW) / 2;
+  } else {
+    vpt[4] = Math.min(0, Math.max(width - scaledW, vpt[4]));
+  }
+
+  if (scaledH <= height) {
+    vpt[5] = (height - scaledH) / 2;
+  } else {
+    vpt[5] = Math.min(0, Math.max(height - scaledH, vpt[5]));
+  }
+}
+
+// ==========================================
+// 二本指ピンチ拡大・移動の設定
+// ==========================================
+function setupPinchAndPan(canvas, upperEl) {
+  let isPinching = false;
+  let lastDist = 0;
+  let lastMid = null;
+  let activePathObj = null;
+
+  canvas.on('path:created', (opt) => {
+    activePathObj = opt.path;
+  });
+
+  function getTouchDistance(t1, t2) {
+    const dx = t1.clientX - t2.clientX;
+    const dy = t1.clientY - t2.clientY;
+    return Math.hypot(dx, dy);
+  }
+
+  function getMidpoint(t1, t2, rect) {
+    return {
+      x: (t1.clientX + t2.clientX) / 2 - rect.left,
+      y: (t1.clientY + t2.clientY) / 2 - rect.top
+    };
+  }
+
+  upperEl.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2) {
+      isPinching = true;
+      canvas.isDrawingMode = false;
+
+      if (activePathObj) {
+        canvas.remove(activePathObj);
+        activePathObj = null;
+        canvas.renderAll();
+      }
+
+      const rect = upperEl.getBoundingClientRect();
+      lastDist = getTouchDistance(e.touches[0], e.touches[1]);
+      lastMid = getMidpoint(e.touches[0], e.touches[1], rect);
+    }
+  }, { passive: true });
+
+  upperEl.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 2) {
+      e.preventDefault();
+      isPinching = true;
+
+      const rect = upperEl.getBoundingClientRect();
+      const dist = getTouchDistance(e.touches[0], e.touches[1]);
+      const mid = getMidpoint(e.touches[0], e.touches[1], rect);
+
+      if (lastDist > 0 && lastMid) {
+        const scaleFactor = dist / lastDist;
+        const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, canvas.getZoom() * scaleFactor));
+        canvas.zoomToPoint(new fabric.Point(mid.x, mid.y), nextZoom);
+
+        const dx = mid.x - lastMid.x;
+        const dy = mid.y - lastMid.y;
+        canvas.relativePan(new fabric.Point(dx, dy));
+
+        clampViewportTransform(canvas);
+        canvas.renderAll();
+      }
+
+      lastDist = dist;
+      lastMid = mid;
+    }
+  }, { passive: false });
+
+  function endPinchIfNeeded(e) {
+    if (isPinching && e.touches.length < 2) {
+      isPinching = false;
+      lastDist = 0;
+      lastMid = null;
+      canvas.isDrawingMode = true;
+    }
+  }
+
+  upperEl.addEventListener('touchend', endPinchIfNeeded, { passive: true });
+  upperEl.addEventListener('touchcancel', endPinchIfNeeded, { passive: true });
+}
+
+// ==========================================
+// 現在見えている領域を EXPORT_SIZE (1000x1000) で切り出し
+// ==========================================
+function exportCurrentViewportAsDataUrl(canvas) {
+  const displaySize = canvas.getWidth();
+  const multiplier = EXPORT_SIZE / displaySize;
+  const vpt = canvas.viewportTransform;
+
+  // 現在の表示ビューポート上の (0, 0)〜(displaySize, displaySize) に対応するキャンバス座標を計算
+  const zoom = canvas.getZoom();
+  const left = -vpt[4] / zoom;
+  const top = -vpt[5] / zoom;
+  const width = displaySize / zoom;
+  const height = displaySize / zoom;
+
+  return canvas.toDataURL({
+    format: 'png',
+    left,
+    top,
+    width,
+    height,
+    multiplier
+  });
+}
+
+// ==========================================
 // Fabric.js 描画キャンバスの初期化
 // ==========================================
 function initDrawCanvas() {
@@ -196,11 +334,17 @@ function initDrawCanvas() {
   const imgUrl = getSituationImageUrl(bg, shape, attach);
 
   fabric.Image.fromURL(imgUrl, (img) => {
+    if (!img || !img.width || !img.height) return;
     fabricCanvas.setBackgroundImage(img, fabricCanvas.renderAll.bind(fabricCanvas), {
       scaleX: size / img.width,
       scaleY: size / img.height
     });
   }, { crossOrigin: 'anonymous' });
+
+  const upperEl = fabricCanvas.upperCanvasEl || document.querySelector('#canvas-wrapper .upper-canvas');
+  if (upperEl) {
+    setupPinchAndPan(fabricCanvas, upperEl);
+  }
 }
 
 function clearDrawingObjects() {
@@ -408,10 +552,7 @@ function setupEventListeners() {
   });
 
   document.getElementById('btn-done-draw').addEventListener('click', () => {
-    state.tempCompletedImage = fabricCanvas.toDataURL({
-      format: 'png',
-      multiplier: 2
-    });
+    state.tempCompletedImage = exportCurrentViewportAsDataUrl(fabricCanvas);
     document.getElementById('completed-preview').src = state.tempCompletedImage;
 
     const purposeInput = document.getElementById('input-purpose');
