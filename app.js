@@ -32,6 +32,9 @@ function getSituationImageUrl(bg, shape, attach) {
   if (bg === 1 && shape === 1 && attach === 1) {
     return 'images/bg1_shape1_attach1.png';
   }
+  if (bg === 2 && shape === 1 && attach === 1) {
+    return 'images/bg2_shape1_attach1.png';
+  }
 
   const canvas = document.createElement('canvas');
   canvas.width = 600;
