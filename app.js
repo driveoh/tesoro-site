@@ -356,30 +356,87 @@ function setupPanZoomHandlers(canvas, upperEl) {
 }
 
 // ==========================================
-// 現在見えている領域を EXPORT_SIZE (1000x1000) で正確に切り出し
+// 現在見えている見た目そのままを EXPORT_SIZE (1000x1000) で書き出し
 // ==========================================
 function exportCurrentViewportAsDataUrl(canvas) {
   const displaySize = canvas.getWidth();
-  const zoom = canvas.getZoom();
-  const vpt = canvas.viewportTransform;
+  const ratio = EXPORT_SIZE / displaySize;
+  const vpt = canvas.viewportTransform || [1, 0, 0, 1, 0, 0];
 
-  // 表示領域 (0..displaySize, 0..displaySize) に対応するキャンバス座標系上の切り出し枠
-  const left = -vpt[4] / zoom;
-  const top = -vpt[5] / zoom;
-  const width = displaySize / zoom;
-  const height = displaySize / zoom;
+  const outCanvas = document.createElement('canvas');
+  outCanvas.width = EXPORT_SIZE;
+  outCanvas.height = EXPORT_SIZE;
+  const ctx = outCanvas.getContext('2d');
 
-  // 出力ピクセルを常に EXPORT_SIZE (1000x1000) に揃える倍率
-  const multiplier = EXPORT_SIZE / width;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, EXPORT_SIZE, EXPORT_SIZE);
 
-  return canvas.toDataURL({
-    format: 'png',
-    left,
-    top,
-    width,
-    height,
-    multiplier
+  // 現在のビューポート変換 [a, b, c, d, e, f] を EXPORT_SIZE にスケーリングして適用
+  ctx.save();
+  ctx.transform(
+    vpt[0] * ratio,
+    vpt[1] * ratio,
+    vpt[2] * ratio,
+    vpt[3] * ratio,
+    vpt[4] * ratio,
+    vpt[5] * ratio
+  );
+
+  // 1. 背景画像を描画
+  const bgImg = canvas.backgroundImage;
+  if (bgImg && bgImg._element) {
+    const scaleX = bgImg.scaleX || 1;
+    const scaleY = bgImg.scaleY || 1;
+    const left = bgImg.left || 0;
+    const top = bgImg.top || 0;
+    ctx.drawImage(
+      bgImg._element,
+      left,
+      top,
+      (bgImg.width || bgImg._element.width) * scaleX,
+      (bgImg.height || bgImg._element.height) * scaleY
+    );
+  }
+
+  // 2. 描いた線（パス）を描画
+  canvas.getObjects().forEach((obj) => {
+    if (obj.type === 'path' && Array.isArray(obj.path)) {
+      ctx.save();
+      const matrix = obj.calcTransformMatrix();
+      ctx.transform(matrix[0], matrix[1], matrix[2], matrix[3], matrix[4], matrix[5]);
+
+      const pathOffsetX = obj.pathOffset ? obj.pathOffset.x : 0;
+      const pathOffsetY = obj.pathOffset ? obj.pathOffset.y : 0;
+      ctx.translate(-pathOffsetX, -pathOffsetY);
+
+      ctx.beginPath();
+      obj.path.forEach((cmd) => {
+        const type = cmd[0];
+        if (type === 'M') {
+          ctx.moveTo(cmd[1], cmd[2]);
+        } else if (type === 'L') {
+          ctx.lineTo(cmd[1], cmd[2]);
+        } else if (type === 'Q') {
+          ctx.quadraticCurveTo(cmd[1], cmd[2], cmd[3], cmd[4]);
+        } else if (type === 'C') {
+          ctx.bezierCurveTo(cmd[1], cmd[2], cmd[3], cmd[4], cmd[5], cmd[6]);
+        } else if (type === 'Z') {
+          ctx.closePath();
+        }
+      });
+
+      ctx.strokeStyle = obj.stroke || '#e63946';
+      ctx.lineWidth = obj.strokeWidth || 4;
+      ctx.lineCap = obj.strokeLineCap || 'round';
+      ctx.lineJoin = obj.strokeLineJoin || 'round';
+      ctx.stroke();
+      ctx.restore();
+    }
   });
+
+  ctx.restore();
+
+  return outCanvas.toDataURL('image/png');
 }
 
 // ==========================================
