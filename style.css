@@ -1,4 +1,4 @@
-/* [残す] 色と余白の基準。全体トーンを変えるときだけ触る */
+/* [残す] 色と余白の基準 */
 :root {
   --bg: #f7f7f5;
   --surface: #ffffff;
@@ -8,7 +8,6 @@
   --line: #e0e0e0;
 }
 
-/* [残す] 画面幅の土台。PCでもスマホ幅（600px）中央寄せ */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
@@ -25,7 +24,7 @@ body {
 .screen.active { display: block; }
 .full-width { width: 100%; }
 
-/* [残す] 一覧・描画・用途の共通ヘッダー（白四角にしたい場合は .app-header に背景を戻す） */
+/* [残す] ヘッダー（背景と同化させて白枠なし） */
 .app-header, .sub-header {
   display: flex;
   justify-content: space-between;
@@ -34,13 +33,12 @@ body {
   position: sticky;
   top: 0;
   z-index: 10;
-  background: var(--bg); /* 白枠を消すため背景と同化 */
+  background: var(--bg);
 }
 .site-title { font-size: 1.1rem; font-weight: 700; }
 .sub-header h2 { font-size: 1rem; font-weight: 600; }
 .spacer { width: 60px; }
 
-/* [消しやすい] ニックネーム表示や文字ボタンの装飾 */
 .text-btn { background: none; border: none; color: var(--muted); font-size: 0.9rem; cursor: pointer; }
 .nickname-badge {
   background: transparent;
@@ -51,11 +49,11 @@ body {
   cursor: pointer;
 }
 
-/* [残す] 絞り込み・ソート（枠なしの文字だけセレクト） */
+/* [残す] 絞り込み（枠なしの文字だけセレクト） */
 .filter-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 14px;
   padding: 4px 16px 10px;
 }
 .text-select-wrap { position: relative; display: inline-flex; align-items: center; }
@@ -70,9 +68,15 @@ body {
   color: var(--ink);
   cursor: pointer;
 }
-.text-select-wrap::after { content: "▾"; font-size: 0.7rem; color: var(--muted); margin-left: -10px; pointer-events: none; }
+.text-select-wrap::after {
+  content: "▾";
+  font-size: 0.7rem;
+  color: var(--muted);
+  margin-left: -10px;
+  pointer-events: none;
+}
 
-/* [残す] 投稿一覧（2列グリッド）と右下FAB */
+/* [残す] 投稿一覧グリッドとFAB */
 .gallery-container { padding: 8px 16px 16px; }
 .post-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .post-thumb { aspect-ratio: 1 / 1; border-radius: 8px; overflow: hidden; background: var(--surface); cursor: pointer; }
@@ -93,7 +97,7 @@ body {
   z-index: 20;
 }
 
-/* [残す] 描画画面・用途画面のレイアウト */
+/* [残す] 描画・用途画面 */
 .draw-workspace, .purpose-workspace { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
 .canvas-controls { display: flex; gap: 8px; flex-wrap: wrap; }
 .canvas-wrapper {
@@ -103,9 +107,9 @@ body {
   border-radius: 8px;
   overflow: hidden;
   background: var(--surface);
-  touch-action: none; /* 指描き・ピンチ中のページスクロール防止 */
+  touch-action: none;
 }
-.preview-box, .detail-image-box, .select-preview-box {
+.preview-box, .detail-image-box {
   width: 100%;
   aspect-ratio: 1 / 1;
   border-radius: 8px;
@@ -113,9 +117,7 @@ body {
   background: var(--surface);
 }
 .preview-box img, .detail-image-box img { width: 100%; height: 100%; object-fit: contain; }
-.select-preview-box img { width: 100%; height: 100%; object-fit: cover; }
 
-/* [残す] 入力欄とボタン */
 .purpose-input, .text-input {
   width: 100%;
   padding: 12px;
@@ -144,32 +146,7 @@ body {
 }
 .btn-reset { color: #d93025; }
 
-/* [残す] モーダル共通と、つきかた慣性横スクロール */
-.modal { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px; }
-.modal-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.5); }
-.modal-content {
-  position: relative;
-  z-index: 101;
-  width: 100%;
-  max-width: 440px;
-  background: var(--surface);
-  border-radius: 12px;
-  padding: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.modal-desc { font-size: 0.85rem; color: var(--muted); }
-.modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
-
-/* [消しやすい] 選択モーダル内の行・ボタン装飾 */
-.selector-list { display: flex; flex-direction: column; gap: 8px; }
-.selector-row { display: flex; justify-content: space-between; align-items: center; }
-.selector-label { font-size: 0.9rem; font-weight: 600; }
-.btn-cycle { background: #f0f4ff; color: var(--accent); border: 1px solid #c6dafc; border-radius: 6px; padding: 6px 12px; font-weight: 700; cursor: pointer; }
-
-/* [緊急修正] 選択モーダルを画面中央の箱に戻し、横スクロールを閉じ込める */
-#modal-select.modal,
+/* [残す] モーダル共通（.modal-content と .modal-sheet 両対応） */
 .modal {
   position: fixed;
   inset: 0;
@@ -179,20 +156,8 @@ body {
   justify-content: center;
   padding: 16px;
 }
-
-#modal-select.modal.hidden,
-.modal.hidden {
-  display: none !important;
-}
-
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.45);
-}
-
-.modal-content,
-.modal-sheet {
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); }
+.modal-content, .modal-sheet {
   position: relative;
   z-index: 101;
   width: 100%;
@@ -200,47 +165,58 @@ body {
   max-height: 85vh;
   overflow-y: auto;
   overflow-x: hidden;
-  background: #ffffff;
+  background: var(--surface);
   border-radius: 12px;
   padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   min-width: 0;
 }
+.modal-desc { font-size: 0.85rem; color: var(--muted); }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
-#attach-strip,
+/* [残す] 選択モーダル内のピルボタン＆横スクロール */
+.select-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.select-label { font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+.pill-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.pill-btn {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.pill-btn.is-selected {
+  background: var(--ink);
+  color: #fff;
+  border-color: var(--ink);
+}
+
 .attach-strip {
   display: flex;
-  flex-direction: row;
   flex-wrap: nowrap;
   gap: 8px;
   width: 100%;
   min-width: 0;
-  max-width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  padding-bottom: 6px;
+  padding-bottom: 4px;
+  scrollbar-width: none;
 }
-
+.attach-strip::-webkit-scrollbar { display: none; }
 .attach-card {
-  flex: 0 0 112px;
-  width: 112px;
+  flex: 0 0 108px;
+  width: 108px;
   border: 2px solid transparent;
   border-radius: 8px;
   padding: 2px;
-  background: #fff;
+  background: none;
   cursor: pointer;
 }
+.attach-card.is-selected { border-color: var(--ink); }
+.attach-card img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 6px; display: block; }
 
-.attach-card.is-selected {
-  border-color: #111;
-}
-
-.attach-card img {
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  object-fit: cover;
-  border-radius: 6px;
-  display: block;
-}
+.detail-meta { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); }
+.detail-purpose { font-size: 1rem; font-weight: 600; line-height: 1.5; }
