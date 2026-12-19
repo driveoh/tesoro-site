@@ -8,12 +8,7 @@
   --line: #e0e0e0;
 }
 
-/* [残す] 画面幅の土台 */
-*, *::before, *::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
@@ -44,21 +39,13 @@ body {
 .sub-header h2 { font-size: 1rem; font-weight: 600; }
 .spacer { width: 60px; }
 
-/* [消しやすい] ニックネーム表示・文字ボタン */
-.text-btn {
-  background: none;
-  border: none;
-  color: var(--muted);
-  font-size: 0.9rem;
-  cursor: pointer;
-}
+.text-btn { background: none; border: none; color: var(--muted); font-size: 0.9rem; cursor: pointer; }
 .nickname-badge {
   background: transparent;
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 4px 12px;
   font-size: 0.8rem;
-  color: var(--ink);
   cursor: pointer;
 }
 
@@ -69,17 +56,14 @@ body {
   gap: 14px;
   padding: 4px 16px 10px;
 }
-.text-select-wrap {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-.text-select-wrap select {
+.text-select-wrap { position: relative; display: inline-flex; align-items: center; }
+.text-select-wrap select,
+.filter-bar select {
   appearance: none;
   -webkit-appearance: none;
   background: transparent;
   border: none;
-  padding: 4px 16px 4px 0;
+  padding: 4px 14px 4px 0;
   font-size: 0.85rem;
   color: var(--ink);
   cursor: pointer;
@@ -88,36 +72,16 @@ body {
   content: "▾";
   font-size: 0.7rem;
   color: var(--muted);
-  margin-left: -12px;
+  margin-left: -10px;
   pointer-events: none;
 }
 
-/* [残す] 投稿一覧（2列グリッド）と右下FAB */
+/* [残す] 投稿一覧グリッドとFAB */
 .gallery-container { padding: 8px 16px 16px; }
-.post-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-}
-.post-thumb {
-  aspect-ratio: 1 / 1;
-  border-radius: 8px;
-  overflow: hidden;
-  background: var(--surface);
-  cursor: pointer;
-}
-.post-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.empty-message {
-  text-align: center;
-  color: var(--muted);
-  margin-top: 40px;
-  font-size: 0.9rem;
-}
+.post-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.post-thumb { aspect-ratio: 1 / 1; border-radius: 8px; overflow: hidden; background: var(--surface); cursor: pointer; }
+.post-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.empty-message { text-align: center; color: var(--muted); margin-top: 40px; font-size: 0.9rem; }
 
 .fab-post-btn {
   position: fixed;
@@ -133,13 +97,8 @@ body {
   z-index: 20;
 }
 
-/* [残す] 描画画面・用途画面 */
-.draw-workspace, .purpose-workspace {
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
+/* [残す] 描画・用途画面 */
+.draw-workspace, .purpose-workspace { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
 .canvas-controls { display: flex; gap: 8px; flex-wrap: wrap; }
 .canvas-wrapper {
   width: 100%;
@@ -150,25 +109,15 @@ body {
   background: var(--surface);
   touch-action: none;
 }
-.preview-box, .detail-image-box, .select-preview-box {
+.preview-box, .detail-image-box {
   width: 100%;
   aspect-ratio: 1 / 1;
   border-radius: 8px;
   overflow: hidden;
   background: var(--surface);
 }
-.preview-box img, .detail-image-box img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.select-preview-box img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
+.preview-box img, .detail-image-box img { width: 100%; height: 100%; object-fit: contain; }
 
-/* [残す] 入力欄とボタン */
 .purpose-input, .text-input {
   width: 100%;
   padding: 12px;
@@ -186,10 +135,7 @@ body {
   font-weight: 700;
   cursor: pointer;
 }
-.btn-primary:disabled {
-  background: #cccccc;
-  cursor: not-allowed;
-}
+.btn-primary:disabled { background: #cccccc; cursor: not-allowed; }
 .btn-secondary, .btn-reset {
   background: var(--surface);
   color: var(--ink);
@@ -200,7 +146,7 @@ body {
 }
 .btn-reset { color: #d93025; }
 
-/* [残す] モーダル共通 */
+/* [残す] モーダル共通（.modal-content と .modal-sheet 両対応） */
 .modal {
   position: fixed;
   inset: 0;
@@ -210,56 +156,67 @@ body {
   justify-content: center;
   padding: 16px;
 }
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-}
-.modal-content {
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); }
+.modal-content, .modal-sheet {
   position: relative;
   z-index: 101;
   width: 100%;
   max-width: 420px;
-  max-height: 88dvh;
+  max-height: 85vh;
   overflow-y: auto;
+  overflow-x: hidden;
   background: var(--surface);
   border-radius: 12px;
-  padding: 18px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+  min-width: 0;
 }
 .modal-desc { font-size: 0.85rem; color: var(--muted); }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
-/* [残す] 選択モーダル内の行・ボタン */
-.selector-list { display: flex; flex-direction: column; gap: 8px; }
-.selector-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 4px 0;
-}
-.selector-label { font-size: 0.9rem; font-weight: 600; }
-.btn-cycle {
-  background: #f0f4ff;
-  color: var(--accent);
-  border: 1px solid #c6dafc;
-  border-radius: 6px;
-  padding: 6px 12px;
-  font-weight: 700;
+/* [残す] 選択モーダル内のピルボタン＆横スクロール */
+.select-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.select-label { font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+.pill-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.pill-btn {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  font-size: 0.85rem;
   cursor: pointer;
 }
+.pill-btn.is-selected {
+  background: var(--ink);
+  color: #fff;
+  border-color: var(--ink);
+}
 
-/* [消しやすい] 投稿詳細メタ情報 */
-.detail-meta {
+.attach-strip {
   display: flex;
-  justify-content: space-between;
-  font-size: 0.8rem;
-  color: var(--muted);
+  flex-wrap: nowrap;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 4px;
+  scrollbar-width: none;
 }
-.detail-purpose {
-  font-size: 1rem;
-  font-weight: 600;
-  line-height: 1.5;
+.attach-strip::-webkit-scrollbar { display: none; }
+.attach-card {
+  flex: 0 0 108px;
+  width: 108px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  padding: 2px;
+  background: none;
+  cursor: pointer;
 }
+.attach-card.is-selected { border-color: var(--ink); }
+.attach-card img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 6px; display: block; }
+
+.detail-meta { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); }
+.detail-purpose { font-size: 1rem; font-weight: 600; line-height: 1.5; }
