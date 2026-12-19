@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="style.css">
   <!-- Fabric.js CDN -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
-  <!-- Fabric.js CDN の下あたりに追加 -->
+  <!-- Supabase JS v2 CDN -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -23,7 +23,7 @@
       </button>
     </header>
 
-        <!-- 絞り込みエリア -->
+    <!-- 絞り込みエリア -->
     <section class="filter-bar">
       <span class="text-select-wrap">
         <select id="filter-bg" aria-label="背景で絞り込み">
@@ -51,7 +51,6 @@
       </span>
     </section>
 
-
     <!-- 投稿画像グリッド（横2列） -->
     <main class="gallery-container">
       <div id="post-grid" class="post-grid">
@@ -78,7 +77,7 @@
     <div class="draw-workspace">
       <div class="canvas-controls">
         <button id="btn-clear-canvas" class="btn-reset">書き直す</button>
-        <button id="btn-toggle-mode" type="button">動かす（拡大・移動）</button>
+        <button id="btn-toggle-mode" type="button" class="btn-secondary">動かす（拡大・移動）</button>
       </div>
       <div id="canvas-wrapper" class="canvas-wrapper">
         <canvas id="draw-canvas"></canvas>
@@ -141,27 +140,29 @@
        ③ 背景・手すり選択モーダル
   =========================================== -->
   <div id="modal-select" class="modal hidden">
-  <div id="backdrop-select" class="modal-backdrop"></div>
-  <div class="modal-sheet">
-    <div class="select-group">
-      <p class="select-label">環境</p>
-      <div id="bg-pills" class="pill-row"></div>
+    <div id="backdrop-select" class="modal-backdrop"></div>
+    <div class="modal-content">
+      <h3>状況を選ぶ</h3>
+      <div class="select-preview-box">
+        <img id="select-preview-img" src="" alt="選択中のプレビュー">
+      </div>
+      <div class="selector-list">
+        <div class="selector-row">
+          <span class="selector-label">背景</span>
+          <button id="btn-cycle-bg" type="button" class="btn-cycle">背景 1 ▶</button>
+        </div>
+        <div class="selector-row">
+          <span class="selector-label">形</span>
+          <button id="btn-cycle-shape" type="button" class="btn-cycle">形 1 ▶</button>
+        </div>
+        <div class="selector-row">
+          <span class="selector-label">つき方</span>
+          <button id="btn-cycle-attach" type="button" class="btn-cycle">つき方 1 ▶</button>
+        </div>
+      </div>
+      <button id="btn-start-draw" type="button" class="btn-primary full-width">これにする</button>
     </div>
-
-    <div class="select-group">
-      <p class="select-label">形（持ち手）</p>
-      <div id="shape-pills" class="pill-row"></div>
-    </div>
-
-    <div class="select-group">
-      <p class="select-label">つきかた</p>
-      <div id="attach-strip" class="attach-strip" role="listbox" aria-label="つきかた一覧"></div>
-    </div>
-
-    <button id="btn-start-draw" type="button" class="btn-primary">これにする</button>
   </div>
-</div>
-
 
 
   <!-- ==========================================
