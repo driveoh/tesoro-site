@@ -134,34 +134,27 @@
        ③ 背景・手すり選択モーダル
   =========================================== -->
   <div id="modal-select" class="modal hidden">
-    <div class="modal-backdrop" id="backdrop-select"></div>
-    <div class="modal-content">
-      <h3>状況を選択</h3>
-      
-      <!-- プレビュー画像 -->
-      <div class="select-preview-box">
-        <img id="select-preview-img" src="" alt="選択中の状況プレビュー">
-      </div>
-
-      <!-- 3項目の切り替えボタン（1→2→3→1） -->
-      <div class="selector-list">
-        <div class="selector-row">
-          <span class="selector-label">背景</span>
-          <button id="btn-cycle-bg" class="btn-cycle">背景 1 ▶</button>
-        </div>
-        <div class="selector-row">
-          <span class="selector-label">手すりの形</span>
-          <button id="btn-cycle-shape" class="btn-cycle">形 1 ▶</button>
-        </div>
-        <div class="selector-row">
-          <span class="selector-label">手すりのつき方</span>
-          <button id="btn-cycle-attach" class="btn-cycle">つき方 1 ▶</button>
-        </div>
-      </div>
-
-      <button id="btn-start-draw" class="btn-primary full-width">START</button>
+  <div id="backdrop-select" class="modal-backdrop"></div>
+  <div class="modal-sheet">
+    <div class="select-group">
+      <p class="select-label">環境</p>
+      <div id="bg-pills" class="pill-row"></div>
     </div>
+
+    <div class="select-group">
+      <p class="select-label">形（持ち手）</p>
+      <div id="shape-pills" class="pill-row"></div>
+    </div>
+
+    <div class="select-group">
+      <p class="select-label">つきかた</p>
+      <div id="attach-strip" class="attach-strip" role="listbox" aria-label="つきかた一覧"></div>
+    </div>
+
+    <button id="btn-start-draw" type="button" class="btn-primary">これにする</button>
   </div>
+</div>
+
 
 
   <!-- ==========================================
