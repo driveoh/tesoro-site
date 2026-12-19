@@ -6,12 +6,23 @@ const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_
 const EXPORT_SIZE = 1000;
 const ZOOM_RANGE = { min: 1, max: 4 };
 
-// つきかたを増やすときはここに追加
-const ATTACH_VARIANTS = [
-  { id: 1, label: 'つきかた 1' },
-  { id: 2, label: 'つきかた 2' },
-  { id: 3, label: 'つきかた 3' }
+const BG_VARIANTS = [
+  { id: 1, label: '環境 1' },
+  { id: 2, label: '環境 2' },
+  { id: 3, label: '環境 3' }
 ];
+
+const SHAPE_VARIANTS = [
+  { id: 1, label: '短め' },
+  { id: 2, label: '中くらい' },
+  { id: 3, label: '長め' }
+];
+
+// 横スクロール確認用に8件（増やすときはここを変更）
+const ATTACH_VARIANTS = Array.from({ length: 8 }, (_, i) => ({
+  id: i + 1,
+  label: `つきかた ${i + 1}`
+}));
 
 // 実在する画像だけ登録（未登録は仮画像へ逃がして404を防ぐ）
 const AVAILABLE_IMAGES = new Set([
@@ -103,9 +114,31 @@ function openNicknameModal(afterSelect) {
 }
 
 function openSelectModal() {
-  state.selection = { bg: 1, shape: 1, attach: ATTACH_VARIANTS[0]?.id ?? 1 };
+  state.selection = {
+    bg: BG_VARIANTS[0]?.id ?? 1,
+    shape: SHAPE_VARIANTS[0]?.id ?? 1,
+    attach: ATTACH_VARIANTS[0]?.id ?? 1
+  };
   updateSelectionPreview();
   openModal('modal-select');
+}
+
+function renderPills(containerId, items, key) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  el.innerHTML = '';
+
+  items.forEach((item) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `pill-btn${state.selection[key] === item.id ? ' is-selected' : ''}`;
+    btn.textContent = item.label;
+    btn.onclick = () => {
+      state.selection[key] = item.id;
+      updateSelectionPreview();
+    };
+    el.appendChild(btn);
+  });
 }
 
 function renderAttachStrip() {
@@ -121,16 +154,28 @@ function renderAttachStrip() {
     img.loading = 'lazy';
     img.alt = v.label;
     img.src = getSituationImageUrl(state.selection.bg, state.selection.shape, v.id);
-    img.onerror = () => { img.onerror = null; img.src = fallbackImage(state.selection.bg, state.selection.shape, v.id); };
+    img.onerror = () => {
+      img.onerror = null;
+      img.src = fallbackImage(state.selection.bg, state.selection.shape, v.id);
+    };
     btn.appendChild(img);
-    btn.onclick = () => { state.selection.attach = v.id; updateSelectionPreview(); };
+    btn.onclick = () => {
+      state.selection.attach = v.id;
+      updateSelectionPreview();
+    };
     strip.appendChild(btn);
   });
 }
 
 function updateSelectionPreview() {
+  renderPills('bg-pills', BG_VARIANTS, 'bg');
+  renderPills('shape-pills', SHAPE_VARIANTS, 'shape');
+
   const { bg, shape, attach } = state.selection;
-  const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+  const setText = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
   setText('btn-cycle-bg', `背景 ${bg} ▶`);
   setText('btn-cycle-shape', `形 ${shape} ▶`);
   setText('btn-cycle-attach', `つき方 ${attach} ▶`);
@@ -138,7 +183,10 @@ function updateSelectionPreview() {
   const img = document.getElementById('select-preview-img');
   if (img) {
     img.src = getSituationImageUrl(bg, shape, attach);
-    img.onerror = () => { img.onerror = null; img.src = fallbackImage(bg, shape, attach); };
+    img.onerror = () => {
+      img.onerror = null;
+      img.src = fallbackImage(bg, shape, attach);
+    };
   }
   renderAttachStrip();
 }
@@ -217,166 +265,4 @@ function bindPanZoom(canvas, el) {
     if (!state.isPanZoomMode) return;
     e.preventDefault();
     const r = el.getBoundingClientRect();
-    zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, { x: e.clientX - r.left, y: e.clientY - r.top });
-    clampPan(canvas); canvas.renderAll();
-  }, { passive: false });
-}
-
-// ズーム/パンを退避して全体画角（EXPORT_SIZE）で書き出す
-function exportFullCanvas(canvas) {
-  const prevVpt = [...canvas.viewportTransform];
-  canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
-  const url = canvas.toDataURL({ format: 'png', multiplier: EXPORT_SIZE / canvas.getWidth() });
-  canvas.setViewportTransform(prevVpt);
-  return url;
-}
-
-function initDrawCanvas() {
-  const size = document.getElementById('canvas-wrapper').clientWidth;
-  fabricCanvas?.dispose();
-  state.isPanZoomMode = false;
-
-  fabricCanvas = new fabric.Canvas('draw-canvas', {
-    width: size, height: size, isDrawingMode: true, selection: false, skipTargetFind: true
-  });
-  fabricCanvas.freeDrawingBrush.color = '#e63946';
-  fabricCanvas.freeDrawingBrush.width = Math.max(4, Math.round(size * 0.012));
-  fabricCanvas.on('path:created', ({ path }) => { path.selectable = path.evented = false; });
-
-  const { bg, shape, attach } = state.selection;
-  fabric.Image.fromURL(getSituationImageUrl(bg, shape, attach), (img) => {
-    if (!img?.width) return;
-    fabricCanvas.setBackgroundImage(img, fabricCanvas.renderAll.bind(fabricCanvas), {
-      scaleX: size / img.width, scaleY: size / img.height
-    });
-  }, { crossOrigin: 'anonymous' });
-
-  applyMode();
-  const upper = fabricCanvas.upperCanvasEl;
-  if (upper) bindPanZoom(fabricCanvas, upper);
-}
-
-// --- 一覧・投稿 ---
-function renderPostList() {
-  const grid = document.getElementById('post-grid');
-  const bg = document.getElementById('filter-bg').value;
-  const shape = document.getElementById('filter-shape').value;
-  const attach = document.getElementById('filter-attach').value;
-
-  const list = state.posts.filter((p) =>
-    (!bg || String(p.background_id) === bg) &&
-    (!shape || String(p.shape_id) === shape) &&
-    (!attach || String(p.attachment_id) === attach)
-  );
-
-  grid.innerHTML = '';
-  document.getElementById('empty-message').classList.toggle('hidden', list.length > 0);
-
-  list.forEach((post) => {
-    const div = document.createElement('div');
-    div.className = 'post-thumb';
-    div.innerHTML = `<img src="${post.image_url}" alt="投稿画像">`;
-    div.onclick = () => {
-      document.getElementById('detail-img').src = post.image_url;
-      document.getElementById('detail-purpose').textContent = post.purpose;
-      document.getElementById('detail-date').textContent = formatDate(post.created_at);
-      document.getElementById('detail-nickname').textContent = post.nickname ? `by ${post.nickname}` : '';
-      openModal('modal-detail');
-    };
-    grid.appendChild(div);
-  });
-}
-
-async function submitPost(purpose) {
-  if (state.isSubmitting) return;
-  state.isSubmitting = true;
-  const btn = document.getElementById('btn-submit-post');
-  const orig = btn.textContent;
-  btn.disabled = true; btn.textContent = '投稿中...';
-
-  try {
-    const fileName = `post_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.png`;
-    const { error: upErr } = await supabaseClient.storage.from(STORAGE_BUCKET)
-      .upload(fileName, dataUrlToBlob(state.tempCompletedImage), { contentType: 'image/png', cacheControl: '3600' });
-    if (upErr) throw upErr;
-
-    const { data: { publicUrl } } = supabaseClient.storage.from(STORAGE_BUCKET).getPublicUrl(fileName);
-    const { data: rows, error: insErr } = await supabaseClient.from('posts').insert([{
-      image_url: publicUrl, purpose, nickname: state.nickname,
-      background_id: state.selection.bg, shape_id: state.selection.shape, attachment_id: state.selection.attach
-    }]).select();
-    if (insErr) throw insErr;
-
-    if (rows?.[0]) state.posts.unshift(rows[0]); else await fetchPosts();
-    ['filter-bg', 'filter-shape', 'filter-attach'].forEach((id) => { document.getElementById(id).value = ''; });
-    renderPostList();
-    showScreen('screen-list');
-  } catch (err) {
-    console.error('投稿エラー:', err);
-    alert('投稿に失敗しました。');
-    btn.disabled = false;
-  } finally {
-    btn.textContent = orig;
-    state.isSubmitting = false;
-  }
-}
-
-// --- イベント ---
-function bindEvents() {
-  const on = (id, ev, fn) => document.getElementById(id)?.addEventListener(ev, fn);
-
-  ['filter-bg', 'filter-shape', 'filter-attach'].forEach((id) => on(id, 'change', renderPostList));
-  on('btn-edit-nickname', 'click', () => openNicknameModal(false));
-  on('btn-start-post', 'click', () => (state.nickname ? openSelectModal() : openNicknameModal(true)));
-
-  on('input-nickname', 'input', (e) => {
-    document.getElementById('btn-save-nickname').disabled = !e.target.value.trim();
-  });
-  on('btn-save-nickname', 'click', () => {
-    const name = document.getElementById('input-nickname').value.trim();
-    if (!name) return;
-    state.nickname = name;
-    localStorage.setItem('tesuri_nickname', name);
-    updateNicknameUI();
-    closeModal('modal-nickname');
-    if (state.isFirstPostFlow) openSelectModal();
-  });
-  on('btn-cancel-nickname', 'click', () => closeModal('modal-nickname'));
-
-  [
-    ['btn-cycle-bg', 'bg', 3],
-    ['btn-cycle-shape', 'shape', 3]
-  ].forEach(([id, key, max]) => on(id, 'click', () => {
-    state.selection[key] = (state.selection[key] % max) + 1;
-    updateSelectionPreview();
-  }));
-  on('btn-cycle-attach', 'click', () => {
-    const ids = ATTACH_VARIANTS.map((v) => v.id);
-    state.selection.attach = ids[(ids.indexOf(state.selection.attach) + 1) % ids.length] ?? 1;
-    updateSelectionPreview();
-  });
-
-  on('backdrop-select', 'click', () => closeModal('modal-select'));
-  on('btn-start-draw', 'click', () => { closeModal('modal-select'); showScreen('screen-draw'); initDrawCanvas(); });
-  on('btn-back-to-select', 'click', () => { showScreen('screen-list'); openSelectModal(); });
-  on('btn-toggle-mode', 'click', () => { state.isPanZoomMode = !state.isPanZoomMode; applyMode(); });
-  on('btn-clear-canvas', 'click', () => { fabricCanvas?.clear(); initDrawCanvas(); });
-
-  on('btn-done-draw', 'click', () => {
-    state.tempCompletedImage = exportFullCanvas(fabricCanvas);
-    document.getElementById('completed-preview').src = state.tempCompletedImage;
-    document.getElementById('input-purpose').value = '';
-    document.getElementById('btn-submit-post').disabled = true;
-    showScreen('screen-purpose');
-  });
-  on('btn-back-to-draw', 'click', () => showScreen('screen-draw'));
-
-  on('input-purpose', 'input', (e) => {
-    document.getElementById('btn-submit-post').disabled = !e.target.value.trim() || state.isSubmitting;
-  });
-  on('btn-submit-post', 'click', () => {
-    const purpose = document.getElementById('input-purpose').value.trim();
-    if (purpose) submitPost(purpose);
-  });
-  on('backdrop-detail', 'click', () => closeModal('modal-detail'));
-}
+    zoomAt
